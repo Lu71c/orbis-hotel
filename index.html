@@ -23,7 +23,7 @@
          1. ANNOUNCEMENT BAR (Disintermediazione & Garanzie)
          ====================================================================== -->
     <!-- ORBIS-SECTION: announcement | Barra Annunci & Offerte -->
-    <aside class="announcement-bar" aria-label="Comunicazioni sulle prenotazioni dirette">
+    <aside class="announcement-bar" data-orbis-section="announcement" aria-label="Comunicazioni sulle prenotazioni dirette">
         <div class="announcement-content">
             <!-- ORBIS-SUBTITLE --><span class="badge-gold">Privilegio Web</span><!-- /ORBIS-SUBTITLE -->
             <!-- ORBIS-DESC --><p>Miglior Tariffa Garantita (-15% rispetto a Booking) &bull; Calice di Chianti di Benvenuto &bull; Cancellazione Flessibile</p><!-- /ORBIS-DESC -->
@@ -37,7 +37,7 @@
     <header id="mainHeader" class="header-main">
         <div class="header-container">
             <!-- Tasto Mobile Menu -->
-            <button class="hamburger-btn" id="openMobileMenuBtn" aria-label="Apri menu di navigazione">
+            <button type="button" class="hamburger-btn" id="openMobileMenuBtn" aria-label="Apri menu di navigazione">
                 <span class="bar"></span>
                 <span class="bar"></span>
                 <span class="bar"></span>
@@ -79,7 +79,7 @@
                 <span class="brand-name">VILLA BELLARIA</span>
                 <span class="brand-sub">Val d'Orcia &bull; Toscana</span>
             </div>
-            <button class="close-drawer-btn" id="closeMobileMenuBtn" aria-label="Chiudi menu">&times;</button>
+            <button type="button" class="close-drawer-btn" id="closeMobileMenuBtn" aria-label="Chiudi menu">&times;</button>
         </div>
         <nav class="drawer-nav">
             <a href="#dimora" class="drawer-link">La Dimora Storica</a>
@@ -100,13 +100,13 @@
          3. HERO PRINCIPALE & FLOATING BOOKING BAR
          ====================================================================== -->
     <!-- ORBIS-SECTION: hero | Hero & Copertina Principale -->
-    <section class="hero-section" style="background-image: url('img/hero-relais.webp');">
+    <section class="hero-section" data-orbis-section="hero" style="background-image: url('img/hero-relais.webp');">
         <div class="hero-overlay"></div>
         <div class="hero-content">
             <!-- ORBIS-SUBTITLE --><span class="hero-eyebrow">Benvenuti nel silenzio della Val d'Orcia</span><!-- /ORBIS-SUBTITLE -->
             <!-- ORBIS-TITLE --><h1 class="hero-title">Il lusso autentico del tempo ritrovato.</h1><!-- /ORBIS-TITLE -->
             <!-- ORBIS-DESC --><p class="hero-desc">Un casale cinquecentesco restaurato nella pietra e nel legno antico. Tre sole suite, piscina a sfioro tra gli ulivi e la pace incontaminata delle colline toscane.</p><!-- /ORBIS-DESC -->
-            
+
             <div class="hero-meta-badges">
                 <span class="meta-item">&bull; Solo 3 alloggi riservati</span>
                 <span class="meta-item">&bull; Tenuta biologica di 12 ettari</span>
@@ -184,7 +184,7 @@
          4. THE DIRECT TRUST STRIP (I Vantaggi Diretti)
          ====================================================================== -->
     <!-- ORBIS-SECTION: vantaggi | Vantaggi Prenotazione Diretta -->
-    <section class="trust-strip-section" aria-label="Vantaggi per prenotazioni dirette">
+    <section class="trust-strip-section" data-orbis-section="vantaggi" aria-label="Vantaggi per prenotazioni dirette">
         <div class="trust-strip-container">
             <div class="trust-card">
                 <div class="trust-icon-box">🏷️</div>
@@ -222,7 +222,7 @@
          5. SEZIONE "LA DIMORA" (Storytelling & Identità)
          ====================================================================== -->
     <!-- ORBIS-SECTION: dimora | La Dimora & Storia -->
-    <section class="section-storytelling" id="dimora">
+    <section class="section-storytelling" id="dimora" data-orbis-section="dimora">
         <div class="storytelling-container">
             <div class="storytelling-content">
                 <!-- ORBIS-SUBTITLE --><span class="section-kicker">La Nostra Filosofia</span><!-- /ORBIS-SUBTITLE -->
@@ -230,7 +230,7 @@
                 <!-- ORBIS-DESC --><div class="storytelling-prose">
                     <p>Villa Bellaria sorge su un promontorio naturale affacciato sulla Val d'Orcia, originariamente eretta nel 1584 come stazione di sosta lungo le antiche vie commerciali tra Pienza e Siena.</p>
                     <p>Oggi, dopo cinque anni di minuzioso restauro condotto nel pieno rispetto delle Belle Arti, abbiamo trasformato l'antico podere in un ritiro intimo con sole tre suite padronali. Manteniamo pavimenti in cotto fatto a mano, solai in travi di castagno centenario e pareti in pietra serena che respirano con le stagioni.</p>
-                    
+
                     <h3 class="company-history-title">La Storia della Nostra Azienda Agricola</h3>
                     <p>Da generazioni la nostra famiglia coltiva queste colline con una dedizione tramandata di padre in figlio. Nati come piccolo frantoio a conduzione familiare nei primi del Novecento, nel corso dei decenni abbiamo espanso la nostra visione integrando l'amore per la terra con il culto dell'ospitalità. Oggi, l'azienda agricola Villa Bellaria non è solo un rifugio storico, ma il cuore pulsante di una tenuta biologica che celebra la sinergia perfetta tra la produzione del nostro olio extravergine, la cura delle vigne e l'accoglienza sincera dei viaggiatori che scelgono di scoprire l'anima più autentica della Toscana.</p>
 
@@ -268,7 +268,7 @@
          ====================================================================== -->
     <section class="section-suites" id="suite">
         <!-- ORBIS-SECTION: suite-intro | Le Suite - Intestazione -->
-        <div class="suites-header-wrapper">
+        <div class="suites-header-wrapper" data-orbis-section="suite-intro">
             <!-- ORBIS-SUBTITLE --><span class="section-kicker">Ospitalità Riservata</span><!-- /ORBIS-SUBTITLE -->
             <!-- ORBIS-TITLE --><h2 class="section-heading">La Collezione delle Tre Suite</h2><!-- /ORBIS-TITLE -->
             <!-- ORBIS-DESC --><p class="suites-subtitle">Ogni camera possiede un'anima indipendente, arredi su misura di maestri artigiani locali e ingresso privato.</p><!-- /ORBIS-DESC -->
@@ -276,10 +276,10 @@
         <!-- /ORBIS-SECTION: suite-intro -->
 
         <div class="suites-list">
-            
+
             <!-- SUITE 1: JUNIOR SUITE IL GIARDINO -->
             <!-- ORBIS-SECTION: suite-giardino | Suite 1 - Junior Suite Il Giardino -->
-            <article class="suite-card" data-id="suite-giardino" data-name="Junior Suite Il Giardino" data-price-direct="160" data-price-ota="190" data-guests="2" data-sqm="35">
+            <article class="suite-card" data-orbis-section="suite-giardino" data-id="suite-giardino" data-name="Junior Suite Il Giardino" data-price-direct="160" data-price-ota="190" data-guests="2" data-sqm="35">
                 <div class="suite-media">
                     <!-- ORBIS-IMG --><img src="img/suite-giardino.webp" alt="Junior Suite Il Giardino - Camera da letto in lino naturale con vista uliveto" loading="lazy" decoding="async"><!-- /ORBIS-IMG -->
                     <span class="suite-tag-pill">Piano Terra &bull; Accesso Giardino</span>
@@ -295,7 +295,7 @@
                     </div>
                     <!-- ORBIS-TITLE --><h3 class="suite-title">Junior Suite &ldquo;Il Giardino&rdquo;</h3><!-- /ORBIS-TITLE -->
                     <!-- ORBIS-DESC --><p class="suite-desc">Affacciata direttamente sul pergolato di rose bianche e sull'antico uliveto. Pavimenti in cotto antico cerato a mano, lenzuola in lino grezzo e doccia a pioggia scavata nel travertino toscano.</p><!-- /ORBIS-DESC -->
-                    
+
                     <ul class="suite-amenities-list">
                         <li><span>🌿</span> Patio privato con sdraio</li>
                         <li><span>☕</span> Macchina Nespresso e tisaneria</li>
@@ -314,7 +314,7 @@
 
             <!-- SUITE 2: DELUXE SUITE LA TERRAZZA -->
             <!-- ORBIS-SECTION: suite-deluxe | Suite 2 - Deluxe Suite La Terrazza -->
-            <article class="suite-card suite-card-reversed" data-id="suite-deluxe" data-name="Deluxe Suite La Terrazza" data-price-direct="220" data-price-ota="265" data-guests="2" data-sqm="45">
+            <article class="suite-card suite-card-reversed" data-orbis-section="suite-deluxe" data-id="suite-deluxe" data-name="Deluxe Suite La Terrazza" data-price-direct="220" data-price-ota="265" data-guests="2" data-sqm="45">
                 <div class="suite-media">
                     <!-- ORBIS-IMG --><img src="img/suite-deluxe.webp" alt="Deluxe Suite La Terrazza - Letto King Size, vasca freestanding e travi in castagno" loading="lazy" decoding="async"><!-- /ORBIS-IMG -->
                     <span class="suite-tag-pill accent">La Più Amata dalle Coppie</span>
@@ -330,7 +330,7 @@
                     </div>
                     <!-- ORBIS-TITLE --><h3 class="suite-title">Deluxe Suite &ldquo;La Terrazza&rdquo;</h3><!-- /ORBIS-TITLE -->
                     <!-- ORBIS-DESC --><p class="suite-desc">Situata al primo piano del casale padronale con terrazzo panoramico solarium ad uso esclusivo. Dotata di un maestoso letto King Size a baldacchino e vasca da bagno freestanding in camera vista colline.</p><!-- /ORBIS-DESC -->
-                    
+
                     <ul class="suite-amenities-list">
                         <li><span>🌄</span> Terrazza panoramica di 18 mq</li>
                         <li><span>🛁</span> Vasca freestanding panoramica</li>
@@ -349,7 +349,7 @@
 
             <!-- SUITE 3: MASTER SUITE LA TORRE -->
             <!-- ORBIS-SECTION: suite-torre | Suite 3 - Master Suite La Torre -->
-            <article class="suite-card" data-id="suite-torre" data-name="Master Suite La Torre" data-price-direct="310" data-price-ota="375" data-guests="4" data-sqm="60">
+            <article class="suite-card" data-orbis-section="suite-torre" data-id="suite-torre" data-name="Master Suite La Torre" data-price-direct="310" data-price-ota="375" data-guests="4" data-sqm="60">
                 <div class="suite-media">
                     <!-- ORBIS-IMG --><img src="img/suite-torre.webp" alt="Master Suite La Torre - Due livelli, camino in pietra storico e vasca idromassaggio privata" loading="lazy" decoding="async"><!-- /ORBIS-IMG -->
                     <span class="suite-tag-pill">Suite Storica &bull; Due Livelli</span>
@@ -365,7 +365,7 @@
                     </div>
                     <!-- ORBIS-TITLE --><h3 class="suite-title">Master Suite &ldquo;La Torre&rdquo;</h3><!-- /ORBIS-TITLE -->
                     <!-- ORBIS-DESC --><p class="suite-desc">Il fiore all'occhiello di Villa Bellaria. Si sviluppa sui due piani dell'antica torre di guardia del 1500. Al piano inferiore salotto privato con camino in pietra funzionante; al piano superiore stanza padronale e mini-piscina idromassaggio privata.</p><!-- /ORBIS-DESC -->
-                    
+
                     <ul class="suite-amenities-list">
                         <li><span>🔥</span> Camino storico a legna</li>
                         <li><span>🫧</span> Vasca idromassaggio Jacuzzi privata</li>
@@ -389,7 +389,7 @@
          7. SEZIONE "ESPERIENZE" (Cross-Selling ad Alto Margine)
          ====================================================================== -->
     <!-- ORBIS-SECTION: esperienze | Esperienze & Degustazioni -->
-    <section class="section-experiences" id="esperienze">
+    <section class="section-experiences" id="esperienze" data-orbis-section="esperienze">
         <div class="experiences-container">
             <div class="experiences-header">
                 <!-- ORBIS-SUBTITLE --><span class="section-kicker">Oltre il Soggiorno</span><!-- /ORBIS-SUBTITLE -->
@@ -398,7 +398,7 @@
             </div>
 
             <div class="experiences-grid">
-                
+
                 <!-- Esperienza 1 -->
                 <div class="experience-card">
                     <div class="experience-img-box">
@@ -447,7 +447,7 @@
          8. SEZIONE "COLAZIONE & ORTO" (L'Eccellenza Gastronomica)
          ====================================================================== -->
     <!-- ORBIS-SECTION: colazione | Colazione & Orto -->
-    <section class="section-breakfast" id="colazione">
+    <section class="section-breakfast" id="colazione" data-orbis-section="colazione">
         <div class="breakfast-container">
             <div class="breakfast-media">
                 <!-- ORBIS-IMG --><img src="img/colazione-relais.webp" alt="Tavola all'aperto allestita per la colazione toscana con crostate e cappuccino" loading="lazy" decoding="async"><!-- /ORBIS-IMG -->
@@ -456,7 +456,7 @@
                 <!-- ORBIS-SUBTITLE --><span class="section-kicker">Il Rituale del Mattino</span><!-- /ORBIS-SUBTITLE -->
                 <!-- ORBIS-TITLE --><h2 class="section-heading">Il sapore delle cose buone, fatte con lentezza.</h2><!-- /ORBIS-TITLE -->
                 <!-- ORBIS-DESC --><p>Crediamo che una giornata speciale debba iniziare senza sveglie e senza orari rigidi. La nostra colazione viene servita ogni mattina dalle 08:00 alle 11:30 sotto il pergolato di glicine o comodamente nella privacy della vostra suite.</p><!-- /ORBIS-DESC -->
-                
+
                 <div class="breakfast-pillars">
                     <div class="pillar-row">
                         <span class="pillar-bullet">01</span>
@@ -489,7 +489,7 @@
          9. SOCIAL PROOF & RECENSIONI OSPITI
          ====================================================================== -->
     <!-- ORBIS-SECTION: recensioni | Recensioni Ospiti -->
-    <section id="recensioni" class="section-reviews" aria-label="Valutazioni degli ospiti">
+    <section id="recensioni" class="section-reviews" data-orbis-section="recensioni" aria-label="Valutazioni degli ospiti">
         <div class="reviews-container">
             <div class="reviews-header">
                 <div class="rating-badge">
@@ -501,7 +501,7 @@
             </div>
 
             <div class="reviews-grid">
-                
+
                 <div class="review-box">
                     <div class="review-stars">★★★★★</div>
                     <p class="review-text">&ldquo;Soggiornare nella Master Suite La Torre è stata una delle esperienze più romantiche della nostra vita. Guardare le stelle dalla vasca idromassaggio con un calice del loro vino non ha prezzo. Il check-in tramite WhatsApp con Lorenzo è stato impeccabile.&rdquo;</p>
@@ -538,7 +538,7 @@
          10. LOGISTICA, TERRITORIO & DISTANZE
          ====================================================================== -->
     <!-- ORBIS-SECTION: territorio | Posizione & Dintorni -->
-    <section class="section-location" id="territorio">
+    <section class="section-location" id="territorio" data-orbis-section="territorio">
         <div class="location-container">
             <div class="location-header">
                 <!-- ORBIS-SUBTITLE --><span class="section-kicker">La Posizione Geografica</span><!-- /ORBIS-SUBTITLE -->
@@ -598,7 +598,7 @@
          11. ACCORDION F.A.Q. OPERATIVE
          ====================================================================== -->
     <!-- ORBIS-SECTION: faq | Domande Frequenti (F.A.Q.) -->
-    <section class="section-faq" id="faq">
+    <section class="section-faq" id="faq" data-orbis-section="faq">
         <div class="faq-container">
             <div class="faq-header">
                 <!-- ORBIS-SUBTITLE --><span class="section-kicker">Informazioni Pratiche</span><!-- /ORBIS-SUBTITLE -->
@@ -606,7 +606,7 @@
             </div>
 
             <div class="faq-accordion-group">
-                
+
                 <details class="faq-card" open>
                     <summary class="faq-question">
                         <span>Quali sono gli orari di Check-in e Check-out? È possibile arrivare di sera tardi?</span>
@@ -656,7 +656,7 @@
          12. FOOTER UFFICIALE
          ====================================================================== -->
     <!-- ORBIS-SECTION: contatti-footer | Footer & Contatti Concierge -->
-    <footer class="footer-main">
+    <footer class="footer-main" data-orbis-section="contatti-footer">
         <div class="footer-container">
             <div class="footer-col brand-col">
                 <!-- ORBIS-TITLE --><span class="footer-logo">VILLA BELLARIA</span><!-- /ORBIS-TITLE -->
@@ -712,8 +712,8 @@
          ====================================================================== -->
     <div class="modal-backdrop" id="quoteModal" aria-hidden="true">
         <div class="modal-dialog">
-            <button class="modal-close-btn" id="closeQuoteModalBtn" aria-label="Chiudi preventivo">&times;</button>
-            
+            <button type="button" class="modal-close-btn" id="closeQuoteModalBtn" aria-label="Chiudi preventivo">&times;</button>
+
             <div class="modal-header">
                 <span class="modal-kicker">Riepilogo Preventivo Trasparente</span>
                 <h3 class="modal-title">Il Tuo Soggiorno a Villa Bellaria</h3>
@@ -744,7 +744,7 @@
             <div class="modal-extras-section">
                 <h4 class="extras-title">Personalizza il tuo arrivo con i servizi della Tenuta:</h4>
                 <div class="extras-grid">
-                    
+
                     <label class="extra-checkbox-card">
                         <input type="checkbox" id="extraWineCheck" class="extra-input" data-price-per-guest="45">
                         <div class="extra-body">
@@ -833,9 +833,9 @@
                         <input type="tel" id="guestPhoneInput" placeholder="Recapito Telefonico (es. +39 340 ...)">
                         <input type="text" id="guestNotesInput" placeholder="Note speciali o orario presunto di arrivo">
                     </div>
-                    <button type="submit" id="submitEmailInquiryBtn" class="btn-secondary-dark" data-orbis-track="conversion-email-preventivo" data-orbis-label="Conversione: Email Preventivo">Invia Richiesta Formale via Email</button>
+                    <button type="submit" id="submitEmailInquiryBtn" class="btn-secondary-dark">Invia Richiesta Formale via Email</button>
                 </form>
-                
+
                 <div id="inquirySuccessMsg" class="success-message hidden">
                     <span>✨ Grazie! La vostra richiesta per Villa Bellaria è stata presa in carico. Vi risponderemo entro 2 ore con i dettagli di conferma.</span>
                 </div>
@@ -847,9 +847,9 @@
          14. CASSETTO OFF-CANVAS DETTAGLI SUITE
          ====================================================================== -->
     <div class="drawer-backdrop" id="suiteDrawerBackdrop" aria-hidden="true"></div>
-    <aside class="suite-drawer" id="suiteDrawer" aria-label="Scheda tecnica suite">
+    <aside class="suite-drawer" id="suiteDrawer" aria-label="Scheda tecnica suite" aria-hidden="true">
         <div class="drawer-inner-header">
-            <button class="close-suite-drawer-btn" id="closeSuiteDrawerBtn" aria-label="Chiudi dettagli">&times;</button>
+            <button type="button" class="close-suite-drawer-btn" id="closeSuiteDrawerBtn" aria-label="Chiudi dettagli">&times;</button>
             <span class="drawer-suite-size" id="drawerSuiteSpecs">-- mq &bull; Fino a -- Ospiti</span>
             <h3 class="drawer-suite-title" id="drawerSuiteTitle">Dettagli Suite</h3>
         </div>
