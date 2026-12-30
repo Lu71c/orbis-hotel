@@ -9,55 +9,99 @@ document.addEventListener('DOMContentLoaded', () => {
        0. ORBIS PRIVACY-FIRST ANALYTICS ENGINE (Zero Cookie • Zero IP • GDPR-Free)
        ========================================================================== */
     const ORBIS_ANALYTICS = (() => {
-        const ENDPOINT = 'https://smith-anchor-untoasted.ngrok-free.dev/api/v1/analytics/hit';
+        const ENDPOINT = 'https://api.siteconsoleorbis.com/api/v1/analytics/hit';
         const SITE_ID = document.body.getAttribute('data-orbis-site') || 'orbis-hotel';
         const DWELL_MS = 2000; // Soglia minima di permanenza visiva (2 secondi)
         const trackedSessionKeys = new Set();
 
+        function hasSessionFlag(key) {
+            if (trackedSessionKeys.has(key)) return true;
+            try {
+                if (window.sessionStorage && sessionStorage.getItem(key) === '1') {
+                    trackedSessionKeys.add(key);
+                    return true;
+                }
+            } catch (_) {}
+            return false;
+        }
+
+        function setSessionFlag(key) {
+            trackedSessionKeys.add(key);
+            try {
+                if (window.sessionStorage) sessionStorage.setItem(key, '1');
+            } catch (_) {}
+        }
+
         function sendPulse(eventType, targetId, label = '') {
             if (!SITE_ID || !targetId) return;
-            const params = new URLSearchParams({
+            const payload = JSON.stringify({
                 site_id: SITE_ID,
                 event_type: eventType,
-                target_id: targetId
+                target_id: targetId,
+                label: label || ''
             });
-            if (label) params.set('label', label);
 
-            const url = `${ENDPOINT}?${params.toString()}`;
             try {
-                fetch(url, {
+                fetch(ENDPOINT, {
                     method: 'POST',
+                    mode: 'cors',
                     keepalive: true,
-                    headers: { 'ngrok-skip-browser-warning': 'true' }
-                }).catch(() => {});
+                    headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
+                    body: payload
+                }).catch(() => {
+                    if (navigator.sendBeacon) {
+                        try {
+                            navigator.sendBeacon(ENDPOINT, new Blob([payload], { type: 'text/plain;charset=UTF-8' }));
+                        } catch (_) {}
+                    }
+                });
             } catch (_) {
-                if (navigator.sendBeacon) navigator.sendBeacon(url);
+                if (navigator.sendBeacon) {
+                    try {
+                        navigator.sendBeacon(ENDPOINT, new Blob([payload], { type: 'text/plain;charset=UTF-8' }));
+                    } catch (_) {}
+                }
             }
         }
 
-        function trackPageView(pageName) {
-            const cleanPage = (pageName || window.location.pathname.split('/').pop() || 'index.html').trim();
+        function trackPageView() {
+            const lastSeg = (window.location.pathname.split('/').pop() || '').trim();
+            const cleanPage = lastSeg.toLowerCase().endsWith('.html') ? lastSeg : 'index.html';
             const dedupKey = `orbis_pv_${SITE_ID}_${cleanPage}`;
-            if (sessionStorage.getItem(dedupKey)) return;
-            sessionStorage.setItem(dedupKey, '1');
+            if (hasSessionFlag(dedupKey)) return;
+            setSessionFlag(dedupKey);
             sendPulse('page_view', cleanPage);
         }
 
         function observeScrollSections() {
-            const sections = document.querySelectorAll('section[id], [data-orbis-section]');
+            const explicitSections = Array.from(document.querySelectorAll('[data-orbis-section]'));
+            const fallbackSections = Array.from(document.querySelectorAll('section[id]')).filter(
+                sec => !sec.hasAttribute('data-orbis-section') && !sec.querySelector('[data-orbis-section]')
+            );
+            const sections = [...explicitSections, ...fallbackSections];
             if (!sections.length || !('IntersectionObserver' in window)) return;
 
             const activeTimers = new Map();
             const observer = new IntersectionObserver((entries) => {
-                entries.forEach(entry => {
-                    const secId = entry.target.getAttribute('data-orbis-section') || entry.target.id;
-                    if (!secId) return;
+                const viewportH = window.innerHeight || document.documentElement.clientHeight || 800;
 
-                    if (entry.isIntersecting) {
-                        if (trackedSessionKeys.has(`sec_${secId}`) || activeTimers.has(secId)) return;
+                entries.forEach(entry => {
+                    const secId = (entry.target.getAttribute('data-orbis-section') || entry.target.id || '').trim();
+                    if (!secId) return;
+                    const secKey = `orbis_sec_${SITE_ID}_${secId}`;
+
+                    // Valido sia per card compatte (>=35% visibile) sia per sezioni lunghe su smartphone (>=45% altezza schermo)
+                    const isMeaningfullyVisible = entry.isIntersecting && (
+                        entry.intersectionRatio >= 0.35 ||
+                        (entry.intersectionRect && entry.intersectionRect.height >= viewportH * 0.45)
+                    );
+
+                    if (isMeaningfullyVisible) {
+                        if (hasSessionFlag(secKey) || activeTimers.has(secId)) return;
                         const timerId = setTimeout(() => {
-                            trackedSessionKeys.add(`sec_${secId}`);
                             activeTimers.delete(secId);
+                            if (hasSessionFlag(secKey)) return;
+                            setSessionFlag(secKey);
                             sendPulse('section_view', secId);
                         }, DWELL_MS);
                         activeTimers.set(secId, timerId);
@@ -66,26 +110,19 @@ document.addEventListener('DOMContentLoaded', () => {
                         activeTimers.delete(secId);
                     }
                 });
-            }, { threshold: 0.35 });
+            }, { threshold: [0.15, 0.35] });
 
             sections.forEach(sec => observer.observe(sec));
         }
 
         function bindClickTracking() {
             document.addEventListener('click', (e) => {
-                // 1. Viste virtuali / tab multi-pagina simulati
-                const virtualPageEl = e.target.closest('[data-orbis-page]');
-                if (virtualPageEl) {
-                    trackPageView(virtualPageEl.getAttribute('data-orbis-page'));
-                }
-
-                // 2. Pulsanti e CTA tracciati
                 const trackEl = e.target.closest('[data-orbis-track]');
-                if (trackEl) {
-                    const trackId = trackEl.getAttribute('data-orbis-track');
-                    const trackLabel = trackEl.getAttribute('data-orbis-label') || trackEl.textContent.trim().slice(0, 60);
-                    sendPulse('track_click', trackId, trackLabel);
-                }
+                if (!trackEl) return;
+                const trackId = (trackEl.getAttribute('data-orbis-track') || '').trim();
+                if (!trackId) return;
+                const trackLabel = (trackEl.getAttribute('data-orbis-label') || trackEl.textContent || '').trim().slice(0, 80);
+                sendPulse('track_click', trackId, trackLabel);
             });
         }
 
@@ -131,25 +168,38 @@ document.addEventListener('DOMContentLoaded', () => {
     const closeMenuBtn = document.getElementById('closeMobileMenuBtn');
     const mobileNavDrawer = document.getElementById('mobileNavDrawer');
     const drawerLinks = document.querySelectorAll('.drawer-link');
+    const quoteModal = document.getElementById('quoteModal');
+    const suiteDrawer = document.getElementById('suiteDrawer');
 
-    window.addEventListener('scroll', () => {
-        if (window.scrollY > 50) {
-            header.classList.add('scrolled');
-        } else {
-            header.classList.remove('scrolled');
-        }
-    }, { passive: true });
+    function syncBodyScrollLock() {
+        const anyOpen = Boolean(
+            (mobileNavDrawer && mobileNavDrawer.classList.contains('open')) ||
+            (quoteModal && quoteModal.classList.contains('open')) ||
+            (suiteDrawer && suiteDrawer.classList.contains('open'))
+        );
+        document.body.classList.toggle('no-scroll', anyOpen);
+    }
+
+    if (header) {
+        window.addEventListener('scroll', () => {
+            if (window.scrollY > 50) {
+                header.classList.add('scrolled');
+            } else {
+                header.classList.remove('scrolled');
+            }
+        }, { passive: true });
+    }
 
     function toggleMenu(show) {
+        if (!mobileNavDrawer) return;
         if (show) {
             mobileNavDrawer.classList.add('open');
             mobileNavDrawer.setAttribute('aria-hidden', 'false');
-            document.body.classList.add('no-scroll');
         } else {
             mobileNavDrawer.classList.remove('open');
             mobileNavDrawer.setAttribute('aria-hidden', 'true');
-            document.body.classList.remove('no-scroll');
         }
+        syncBodyScrollLock();
     }
 
     if (openMenuBtn) openMenuBtn.addEventListener('click', () => toggleMenu(true));
@@ -172,27 +222,55 @@ document.addEventListener('DOMContentLoaded', () => {
     };
 
     /* ==========================================================================
-       4. MOTORE DATE (Calendario Logico e Vincoli)
+       4. MOTORE DATE (Calendario Logico in Ora Locale senza slittamenti UTC)
        ========================================================================== */
     const checkInInput = document.getElementById('checkInInput');
     const checkOutInput = document.getElementById('checkOutInput');
     const noticeBox = document.getElementById('bookingMinNightsNotice');
 
-    function getTodayString() {
-        const today = new Date();
-        const year = today.getFullYear();
-        const month = String(today.getMonth() + 1).padStart(2, '0');
-        const day = String(today.getDate()).padStart(2, '0');
+    function parseIsoDateLocal(dateString) {
+        const parts = String(dateString || '').split('-').map(Number);
+        if (parts.length !== 3 || !parts[0] || !parts[1] || !parts[2]) {
+            const now = new Date();
+            return new Date(now.getFullYear(), now.getMonth(), now.getDate(), 12, 0, 0);
+        }
+        return new Date(parts[0], parts[1] - 1, parts[2], 12, 0, 0);
+    }
+
+    function formatLocalIsoDate(dateObj) {
+        const year = dateObj.getFullYear();
+        const month = String(dateObj.getMonth() + 1).padStart(2, '0');
+        const day = String(dateObj.getDate()).padStart(2, '0');
         return `${year}-${month}-${day}`;
     }
 
+    function getTodayString() {
+        return formatLocalIsoDate(new Date());
+    }
+
     function addDays(dateString, days) {
-        const date = new Date(dateString);
+        const date = parseIsoDateLocal(dateString);
         date.setDate(date.getDate() + days);
-        const year = date.getFullYear();
-        const month = String(date.getMonth() + 1).padStart(2, '0');
-        const day = String(date.getDate()).padStart(2, '0');
-        return `${year}-${month}-${day}`;
+        return formatLocalIsoDate(date);
+    }
+
+    function computeNightsBetween(checkInStr, checkOutStr) {
+        const dIn = parseIsoDateLocal(checkInStr);
+        const dOut = parseIsoDateLocal(checkOutStr);
+        return Math.max(1, Math.round((dOut.getTime() - dIn.getTime()) / (1000 * 3600 * 24)));
+    }
+
+    function validateNightsRule() {
+        if (!checkInInput || !checkOutInput || !checkInInput.value || !checkOutInput.value || !noticeBox) return;
+        const dIn = parseIsoDateLocal(checkInInput.value);
+        const nights = computeNightsBetween(checkInInput.value, checkOutInput.value);
+        const dayOfWeek = dIn.getDay();
+
+        if ((dayOfWeek === 5 || dayOfWeek === 6) && nights === 1) {
+            noticeBox.classList.remove('hidden');
+        } else {
+            noticeBox.classList.add('hidden');
+        }
     }
 
     if (checkInInput && checkOutInput) {
@@ -206,11 +284,11 @@ document.addEventListener('DOMContentLoaded', () => {
         checkOutInput.value = tomorrow;
 
         checkInInput.addEventListener('change', (e) => {
-            const selectedCheckIn = e.target.value;
+            const selectedCheckIn = e.target.value || getTodayString();
             const newMinCheckOut = addDays(selectedCheckIn, 1);
             checkOutInput.setAttribute('min', newMinCheckOut);
 
-            if (new Date(checkOutInput.value) <= new Date(selectedCheckIn)) {
+            if (!checkOutInput.value || parseIsoDateLocal(checkOutInput.value) <= parseIsoDateLocal(selectedCheckIn)) {
                 checkOutInput.value = newMinCheckOut;
             }
             validateNightsRule();
@@ -219,27 +297,10 @@ document.addEventListener('DOMContentLoaded', () => {
         checkOutInput.addEventListener('change', validateNightsRule);
     }
 
-    function validateNightsRule() {
-        if (!checkInInput.value || !checkOutInput.value || !noticeBox) return;
-        const dIn = new Date(checkInInput.value);
-        const dOut = new Date(checkOutInput.value);
-
-        const timeDiff = dOut.getTime() - dIn.getTime();
-        const nights = Math.ceil(timeDiff / (1000 * 3600 * 24));
-        const dayOfWeek = dIn.getDay();
-
-        if ((dayOfWeek === 5 || dayOfWeek === 6) && nights === 1) {
-            noticeBox.classList.remove('hidden');
-        } else {
-            noticeBox.classList.add('hidden');
-        }
-    }
-
     /* ==========================================================================
        5. MODALE PREVENTIVO & PRICING ENGINE
        ========================================================================== */
     const bookingForm = document.getElementById('bookingBarForm');
-    const quoteModal = document.getElementById('quoteModal');
     const closeQuoteBtn = document.getElementById('closeQuoteModalBtn');
 
     const extraWine = document.getElementById('extraWineCheck');
@@ -262,6 +323,10 @@ document.addEventListener('DOMContentLoaded', () => {
     const uiTouristTax = document.getElementById('modalTouristTax');
     const uiFinalPrice = document.getElementById('modalFinalPrice');
 
+    const emailForm = document.getElementById('directInquiryForm');
+    const successMsg = document.getElementById('inquirySuccessMsg');
+    const submitEmailBtn = document.getElementById('submitEmailInquiryBtn');
+
     let currentQuote = {
         checkIn: '',
         checkOut: '',
@@ -276,26 +341,42 @@ document.addEventListener('DOMContentLoaded', () => {
         finalTotal: 0
     };
 
-    function toggleQuoteModal(show) {
-        if (show) {
-            quoteModal.classList.add('open');
-            quoteModal.setAttribute('aria-hidden', 'false');
-            document.body.classList.add('no-scroll');
-        } else {
-            quoteModal.classList.remove('open');
-            quoteModal.setAttribute('aria-hidden', 'true');
-            if (!mobileNavDrawer.classList.contains('open') && !suiteDrawer.classList.contains('open')) {
-                document.body.classList.remove('no-scroll');
+    function resetInquiryFormState() {
+        if (emailForm && successMsg && emailForm.classList.contains('hidden')) {
+            emailForm.reset();
+            emailForm.classList.remove('hidden');
+            successMsg.classList.add('hidden');
+            if (submitEmailBtn) {
+                submitEmailBtn.disabled = false;
+                submitEmailBtn.textContent = 'Invia Richiesta Formale via Email';
             }
         }
     }
 
+    function toggleQuoteModal(show) {
+        if (!quoteModal) return;
+        if (show) {
+            resetInquiryFormState();
+            quoteModal.classList.add('open');
+            quoteModal.setAttribute('aria-hidden', 'false');
+        } else {
+            quoteModal.classList.remove('open');
+            quoteModal.setAttribute('aria-hidden', 'true');
+        }
+        syncBodyScrollLock();
+    }
+
     if (closeQuoteBtn) closeQuoteBtn.addEventListener('click', () => toggleQuoteModal(false));
+    if (quoteModal) {
+        quoteModal.addEventListener('click', (e) => {
+            if (e.target === quoteModal) toggleQuoteModal(false);
+        });
+    }
 
     function formatDateITA(dateString) {
         if (!dateString) return '';
         const parts = dateString.split('-');
-        return `${parts[2]}/${parts[1]}/${parts[0]}`;
+        return parts.length === 3 ? `${parts[2]}/${parts[1]}/${parts[0]}` : dateString;
     }
 
     function formatEUR(amount) {
@@ -324,54 +405,63 @@ document.addEventListener('DOMContentLoaded', () => {
         currentQuote.touristTaxTotal = currentQuote.guests * currentQuote.nights * CONFIG.touristTaxPerGuestPerNight;
         currentQuote.finalTotal = totalBase + currentQuote.extrasTotal + currentQuote.touristTaxTotal;
 
-        uiDates.textContent = `${formatDateITA(currentQuote.checkIn)} → ${formatDateITA(currentQuote.checkOut)}`;
-        uiNights.textContent = `${currentQuote.nights} Nott${currentQuote.nights > 1 ? 'i' : 'e'}`;
-        uiGuests.textContent = `${currentQuote.guests} Ospit${currentQuote.guests > 1 ? 'i' : 'e'}`;
-        uiSuiteName.textContent = currentQuote.suiteName;
+        if (uiDates) uiDates.textContent = `${formatDateITA(currentQuote.checkIn)} → ${formatDateITA(currentQuote.checkOut)}`;
+        if (uiNights) uiNights.textContent = `${currentQuote.nights} Nott${currentQuote.nights > 1 ? 'i' : 'e'}`;
+        if (uiGuests) uiGuests.textContent = `${currentQuote.guests} Ospit${currentQuote.guests > 1 ? 'i' : 'e'}`;
+        if (uiSuiteName) uiSuiteName.textContent = currentQuote.suiteName;
 
-        uiPriceOta.textContent = formatEUR(totalOta);
-        uiDiscount.textContent = `- ${formatEUR(discountAmount)}`;
-        uiCalcDays.textContent = currentQuote.nights;
-        uiSubtotal.textContent = formatEUR(totalBase);
-        uiTouristTax.textContent = formatEUR(currentQuote.touristTaxTotal);
+        if (uiPriceOta) uiPriceOta.textContent = formatEUR(totalOta);
+        if (uiDiscount) uiDiscount.textContent = `- ${formatEUR(discountAmount)}`;
+        if (uiCalcDays) uiCalcDays.textContent = String(currentQuote.nights);
+        if (uiSubtotal) uiSubtotal.textContent = formatEUR(totalBase);
+        if (uiTouristTax) uiTouristTax.textContent = formatEUR(currentQuote.touristTaxTotal);
 
-        if (currentQuote.extrasTotal > 0) {
-            uiExtrasRow.style.display = 'flex';
-            uiExtrasTotal.textContent = `+ ${formatEUR(currentQuote.extrasTotal)}`;
-        } else {
-            uiExtrasRow.style.display = 'none';
+        if (uiExtrasRow && uiExtrasTotal) {
+            if (currentQuote.extrasTotal > 0) {
+                uiExtrasRow.style.display = 'flex';
+                uiExtrasTotal.textContent = `+ ${formatEUR(currentQuote.extrasTotal)}`;
+            } else {
+                uiExtrasRow.style.display = 'none';
+            }
         }
 
-        uiFinalPrice.textContent = formatEUR(currentQuote.finalTotal);
+        if (uiFinalPrice) uiFinalPrice.textContent = formatEUR(currentQuote.finalTotal);
         updateWhatsAppLink();
+    }
+
+    function openQuoteForSelection() {
+        if (!checkInInput || !checkOutInput) return;
+        const checkIn = checkInInput.value || getTodayString();
+        let checkOut = checkOutInput.value || addDays(checkIn, 1);
+        if (parseIsoDateLocal(checkOut) <= parseIsoDateLocal(checkIn)) {
+            checkOut = addDays(checkIn, 1);
+            checkOutInput.value = checkOut;
+        }
+
+        const nights = computeNightsBetween(checkIn, checkOut);
+        const guestsEl = document.getElementById('guestsSelect');
+        const suiteEl = document.getElementById('suiteSelect');
+        const guests = guestsEl ? (parseInt(guestsEl.value, 10) || 2) : 2;
+        const suiteId = (suiteEl && CONFIG.suites[suiteEl.value]) ? suiteEl.value : 'any';
+        const suiteData = CONFIG.suites[suiteId];
+
+        currentQuote.checkIn = checkIn;
+        currentQuote.checkOut = checkOut;
+        currentQuote.nights = nights;
+        currentQuote.guests = guests;
+        currentQuote.suiteId = suiteId;
+        currentQuote.suiteName = suiteData.name;
+        currentQuote.baseRate = suiteData.basePrice;
+        currentQuote.otaRate = suiteData.otaPrice;
+
+        calculateAndRenderQuote();
+        toggleQuoteModal(true);
     }
 
     if (bookingForm) {
         bookingForm.addEventListener('submit', (e) => {
             e.preventDefault();
-
-            const checkIn = checkInInput.value;
-            const checkOut = checkOutInput.value;
-            if (!checkIn || !checkOut) return;
-
-            const dIn = new Date(checkIn);
-            const dOut = new Date(checkOut);
-            const nights = Math.max(1, Math.ceil((dOut.getTime() - dIn.getTime()) / (1000 * 3600 * 24)));
-            const guests = parseInt(document.getElementById('guestsSelect').value, 10);
-            const suiteId = document.getElementById('suiteSelect').value;
-            const suiteData = CONFIG.suites[suiteId];
-
-            currentQuote.checkIn = checkIn;
-            currentQuote.checkOut = checkOut;
-            currentQuote.nights = nights;
-            currentQuote.guests = guests;
-            currentQuote.suiteId = suiteId;
-            currentQuote.suiteName = suiteData.name;
-            currentQuote.baseRate = suiteData.basePrice;
-            currentQuote.otaRate = suiteData.otaPrice;
-
-            calculateAndRenderQuote();
-            toggleQuoteModal(true);
+            openQuoteForSelection();
         });
     }
 
@@ -396,9 +486,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
         if (currentQuote.extrasTotal > 0) {
             message += `✨ Extra aggiunti al pacchetto:\n`;
-            if (extraWine.checked) message += `- Degustazione Vini & Frantoio\n`;
-            if (extraPicnic.checked) message += `- Cesto Picnic nei Vigneti\n`;
-            if (extraBike.checked) message += `- Noleggio E-Bike Giornaliero\n`;
+            if (extraWine && extraWine.checked) message += `- Degustazione Vini & Frantoio\n`;
+            if (extraPicnic && extraPicnic.checked) message += `- Cesto Picnic nei Vigneti\n`;
+            if (extraBike && extraBike.checked) message += `- Noleggio E-Bike Giornaliero\n`;
             message += `\n`;
         }
 
@@ -410,16 +500,16 @@ document.addEventListener('DOMContentLoaded', () => {
         waBtn.href = `https://wa.me/${CONFIG.phone}?text=${encodedMessage}`;
     }
 
-    const emailForm = document.getElementById('directInquiryForm');
-    const successMsg = document.getElementById('inquirySuccessMsg');
-
-    if (emailForm) {
+    if (emailForm && successMsg) {
         emailForm.addEventListener('submit', (e) => {
             e.preventDefault();
-            const submitBtn = document.getElementById('submitEmailInquiryBtn');
 
-            submitBtn.textContent = 'Invio in corso... ⏳';
-            submitBtn.disabled = true;
+            ORBIS_ANALYTICS.trackCustom('conversion-email-preventivo', 'Conversione: Email Preventivo');
+
+            if (submitEmailBtn) {
+                submitEmailBtn.textContent = 'Invio in corso... ⏳';
+                submitEmailBtn.disabled = true;
+            }
 
             setTimeout(() => {
                 emailForm.classList.add('hidden');
@@ -438,22 +528,17 @@ document.addEventListener('DOMContentLoaded', () => {
             const suiteId = e.currentTarget.getAttribute('data-suite');
             const selectElement = document.getElementById('suiteSelect');
 
-            if (selectElement) {
+            if (selectElement && suiteId) {
                 selectElement.value = suiteId;
             }
 
-            const calcBtn = document.getElementById('calcBookingBtn');
-            if (calcBtn) {
-                window.scrollTo({ top: 0, behavior: 'smooth' });
-                setTimeout(() => calcBtn.click(), 500);
-            }
+            openQuoteForSelection();
         });
     });
 
     /* ==========================================================================
        8. CASSETTO OFF-CANVAS DETTAGLI SUITE (Schede Tecniche Architettoniche)
        ========================================================================== */
-    const suiteDrawer = document.getElementById('suiteDrawer');
     const suiteDrawerBackdrop = document.getElementById('suiteDrawerBackdrop');
     const closeSuiteDrawerBtn = document.getElementById('closeSuiteDrawerBtn');
 
@@ -536,16 +621,13 @@ document.addEventListener('DOMContentLoaded', () => {
             suiteDrawerBackdrop.classList.add('open');
             suiteDrawer.setAttribute('aria-hidden', 'false');
             suiteDrawerBackdrop.setAttribute('aria-hidden', 'false');
-            document.body.classList.add('no-scroll');
         } else {
             suiteDrawer.classList.remove('open');
             suiteDrawerBackdrop.classList.remove('open');
             suiteDrawer.setAttribute('aria-hidden', 'true');
             suiteDrawerBackdrop.setAttribute('aria-hidden', 'true');
-            if (!mobileNavDrawer.classList.contains('open') && !quoteModal.classList.contains('open')) {
-                document.body.classList.remove('no-scroll');
-            }
         }
+        syncBodyScrollLock();
     }
 
     openDrawerBtns.forEach(btn => {
@@ -574,12 +656,19 @@ document.addEventListener('DOMContentLoaded', () => {
             if (selectElement) {
                 selectElement.value = currentDrawerSuiteId;
             }
-            const calcBtn = document.getElementById('calcBookingBtn');
-            if (calcBtn) {
-                window.scrollTo({ top: 0, behavior: 'smooth' });
-                setTimeout(() => calcBtn.click(), 450);
-            }
+            openQuoteForSelection();
         });
     }
+
+    window.addEventListener('keydown', (e) => {
+        if (e.key !== 'Escape') return;
+        if (quoteModal && quoteModal.classList.contains('open')) {
+            toggleQuoteModal(false);
+        } else if (suiteDrawer && suiteDrawer.classList.contains('open')) {
+            toggleSuiteDrawer(false);
+        } else if (mobileNavDrawer && mobileNavDrawer.classList.contains('open')) {
+            toggleMenu(false);
+        }
+    });
 
 });
