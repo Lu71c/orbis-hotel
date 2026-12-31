@@ -34,6 +34,14 @@ document.addEventListener('DOMContentLoaded', () => {
 
         function sendPulse(eventType, targetId, label = '') {
             if (!SITE_ID || !targetId) return;
+            const params = new URLSearchParams({
+                site_id: SITE_ID,
+                event_type: eventType,
+                target_id: targetId
+            });
+            if (label) params.set('label', label);
+
+            const url = `${ENDPOINT}?${params.toString()}`;
             const payload = JSON.stringify({
                 site_id: SITE_ID,
                 event_type: eventType,
@@ -42,7 +50,7 @@ document.addEventListener('DOMContentLoaded', () => {
             });
 
             try {
-                fetch(ENDPOINT, {
+                fetch(url, {
                     method: 'POST',
                     mode: 'cors',
                     keepalive: true,
@@ -51,22 +59,22 @@ document.addEventListener('DOMContentLoaded', () => {
                 }).catch(() => {
                     if (navigator.sendBeacon) {
                         try {
-                            navigator.sendBeacon(ENDPOINT, new Blob([payload], { type: 'text/plain;charset=UTF-8' }));
+                            navigator.sendBeacon(url, new Blob([payload], { type: 'text/plain;charset=UTF-8' }));
                         } catch (_) {}
                     }
                 });
             } catch (_) {
                 if (navigator.sendBeacon) {
                     try {
-                        navigator.sendBeacon(ENDPOINT, new Blob([payload], { type: 'text/plain;charset=UTF-8' }));
+                        navigator.sendBeacon(url, new Blob([payload], { type: 'text/plain;charset=UTF-8' }));
                     } catch (_) {}
                 }
             }
         }
 
         function trackPageView() {
-            const lastSeg = (window.location.pathname.split('/').pop() || '').trim();
-            const cleanPage = lastSeg.toLowerCase().endsWith('.html') ? lastSeg : 'index.html';
+            const lastSeg = (window.location.pathname.split('/').filter(Boolean).pop() || '').trim();
+            const cleanPage = /\.html?$/i.test(lastSeg) ? lastSeg : 'index.html';
             const dedupKey = `orbis_pv_${SITE_ID}_${cleanPage}`;
             if (hasSessionFlag(dedupKey)) return;
             setSessionFlag(dedupKey);
@@ -76,7 +84,7 @@ document.addEventListener('DOMContentLoaded', () => {
         function observeScrollSections() {
             const explicitSections = Array.from(document.querySelectorAll('[data-orbis-section]'));
             const fallbackSections = Array.from(document.querySelectorAll('section[id]')).filter(
-                sec => !sec.hasAttribute('data-orbis-section') && !sec.querySelector('[data-orbis-section]')
+                (sec) => !sec.hasAttribute('data-orbis-section') && !sec.querySelector('[data-orbis-section]')
             );
             const sections = [...explicitSections, ...fallbackSections];
             if (!sections.length || !('IntersectionObserver' in window)) return;
@@ -85,12 +93,11 @@ document.addEventListener('DOMContentLoaded', () => {
             const observer = new IntersectionObserver((entries) => {
                 const viewportH = window.innerHeight || document.documentElement.clientHeight || 800;
 
-                entries.forEach(entry => {
+                entries.forEach((entry) => {
                     const secId = (entry.target.getAttribute('data-orbis-section') || entry.target.id || '').trim();
                     if (!secId) return;
                     const secKey = `orbis_sec_${SITE_ID}_${secId}`;
 
-                    // Valido sia per card compatte (>=35% visibile) sia per sezioni lunghe su smartphone (>=45% altezza schermo)
                     const isMeaningfullyVisible = entry.isIntersecting && (
                         entry.intersectionRatio >= 0.35 ||
                         (entry.intersectionRect && entry.intersectionRect.height >= viewportH * 0.45)
@@ -112,7 +119,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 });
             }, { threshold: [0.15, 0.35] });
 
-            sections.forEach(sec => observer.observe(sec));
+            sections.forEach((sec) => observer.observe(sec));
         }
 
         function bindClickTracking() {
@@ -141,23 +148,16 @@ document.addEventListener('DOMContentLoaded', () => {
     ORBIS_ANALYTICS.init();
 
     /* ==========================================================================
-       1. PRECARICAMENTO IMMAGINI IN RAM (Zero-Lag Experience)
+       1. PRECARICAMENTO IMMAGINI IN RAM (Dinamico da DOM, Zero Falsi Positivi)
        ========================================================================== */
-    const preloadImages = [
-        'img/hero-relais.webp',
-        'img/suite-giardino.webp',
-        'img/suite-deluxe.webp',
-        'img/suite-torre.webp',
-        'img/colazione-relais.webp',
-        'img/degustazione-vini.webp',
-        'img/scorcio-tenuta.webp',
-        'img/34.webp',
-        'img/35.webp'
-    ];
-
-    preloadImages.forEach(src => {
-        const img = new Image();
-        img.src = src;
+    const preloadSeen = new Set();
+    document.querySelectorAll('link[rel="preload"][as="image"], img[src]').forEach((el) => {
+        const url = el.getAttribute('href') || el.getAttribute('src');
+        if (url && !preloadSeen.has(url)) {
+            preloadSeen.add(url);
+            const img = new Image();
+            img.src = url;
+        }
     });
 
     /* ==========================================================================
@@ -182,11 +182,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     if (header) {
         window.addEventListener('scroll', () => {
-            if (window.scrollY > 50) {
-                header.classList.add('scrolled');
-            } else {
-                header.classList.remove('scrolled');
-            }
+            header.classList.toggle('scrolled', window.scrollY > 50);
         }, { passive: true });
     }
 
@@ -204,10 +200,16 @@ document.addEventListener('DOMContentLoaded', () => {
 
     if (openMenuBtn) openMenuBtn.addEventListener('click', () => toggleMenu(true));
     if (closeMenuBtn) closeMenuBtn.addEventListener('click', () => toggleMenu(false));
-    drawerLinks.forEach(link => link.addEventListener('click', () => toggleMenu(false)));
+    drawerLinks.forEach((link) => link.addEventListener('click', () => toggleMenu(false)));
+
+    window.addEventListener('resize', () => {
+        if (window.innerWidth > 992 && mobileNavDrawer && mobileNavDrawer.classList.contains('open')) {
+            toggleMenu(false);
+        }
+    });
 
     /* ==========================================================================
-       3. DATABASE TARIFFE & PARAMETRI DELLA STRUTTURA
+       3. DATABASE TARIFFE & PARAMETRI DELLA STRUTTURA (+ SYNC MODIFICA GUIDATA)
        ========================================================================== */
     const CONFIG = {
         phone: '393409876543',
@@ -220,6 +222,129 @@ document.addEventListener('DOMContentLoaded', () => {
             'any': { name: 'Miglior Suite Disponibile', basePrice: 160, otaPrice: 190 }
         }
     };
+
+    const suiteDetailsDB = {
+        'suite-giardino': {
+            specs: '35 mq • Fino a 2 Ospiti • Piano Terra',
+            defaultCardSize: '35 mq • Fino a 2 Ospiti',
+            floorSuffix: 'Piano Terra',
+            title: 'Junior Suite "Il Giardino"',
+            price: '160.00',
+            htmlContent: `
+                <h4>Architettura &amp; Design</h4>
+                <p>Ospitata nell'antica rimessa padronale, questa suite è un rifugio di quiete caratterizzato da tonalità salvia e corda. Il pavimento originale in cotto toscano incontra arredi minimalisti in legno massello lavorato a mano.</p>
+                <h4>Il Patio Privato</h4>
+                <p>L'ingresso indipendente avviene tramite porte-finestre che inondano la stanza di luce naturale e conducono direttamente al patio riservato, arredato con sedute in ferro battuto sotto l'ombra degli ulivi centenari.</p>
+                <h4>Dotazioni Superiori</h4>
+                <ul class="drawer-amenities-full">
+                    <li>🛏️ Letto Queen Size Simmons (160x200cm) con topper in memory</li>
+                    <li>🚿 Bagno in pietra travertino con ampia doccia a pioggia</li>
+                    <li>🧴 Set cortesia biologico certificato ICEA all'olio EVO</li>
+                    <li>☕ Corner bar con Nespresso e selezione tè/infusi</li>
+                    <li>❄️ Climatizzazione domotica radiante (no split rumorosi)</li>
+                    <li>📺 Smart TV 43" a scomparsa</li>
+                </ul>
+            `
+        },
+        'suite-deluxe': {
+            specs: '45 mq • Fino a 2 Ospiti • Primo Piano',
+            defaultCardSize: '45 mq • Fino a 2 Ospiti',
+            floorSuffix: 'Primo Piano',
+            title: 'Deluxe Suite "La Terrazza"',
+            price: '220.00',
+            htmlContent: `
+                <h4>Architettura &amp; Design</h4>
+                <p>Il cuore nobile del casale. Soffitti vertiginosi con enormi travi di castagno d'epoca e finestre bifore affacciate sulle colline. L'elemento focale è la maestosa vasca da bagno freestanding in resina opaca, posta scenograficamente all'interno della camera.</p>
+                <h4>La Terrazza Solarium</h4>
+                <p>Un balcone panoramico di 18 metri quadrati a uso esclusivo, esposto a sud-ovest per godere dei leggendari tramonti della Val d'Orcia in totale intimità.</p>
+                <h4>Dotazioni Superiori</h4>
+                <ul class="drawer-amenities-full">
+                    <li>🛏️ Letto King Size a Baldacchino (180x200cm)</li>
+                    <li>🛁 Vasca freestanding in camera + cabina doccia separata</li>
+                    <li>🍷 Cantinetta frigo privata con selezione di Brunello e Nobile</li>
+                    <li>🌬️ Asciugacapelli Dyson Supersonic™</li>
+                    <li>🧴 Set accappatoi in spugna di cotone organico 600g</li>
+                    <li>🔊 Sound system Bluetooth Marshall Stanmore</li>
+                </ul>
+            `
+        },
+        'suite-torre': {
+            specs: '60 mq • Fino a 4 Ospiti • Due Livelli (Duplex)',
+            defaultCardSize: '60 mq • Fino a 4 Ospiti',
+            floorSuffix: 'Due Livelli (Duplex)',
+            title: 'Master Suite "La Torre"',
+            price: '310.00',
+            htmlContent: `
+                <h4>Architettura &amp; Design</h4>
+                <p>Il fiore all'occhiello di Villa Bellaria, ricavata nell'antica torre di avvistamento cinquecentesca su due livelli collegati da una scala interna in pietra serena. Al piano inferiore un salotto intimo con camino a legna funzionante; al piano superiore la camera padronale con vista panoramica a 360 gradi sulla Val d'Orcia.</p>
+                <h4>Area Benessere Privata</h4>
+                <p>Mini-piscina idromassaggio Jacuzzi riservata direttamente in suite, ideale per rilassarsi al tramonto ammirando i cipressi e le colline di Pienza.</p>
+                <h4>Dotazioni Superiori</h4>
+                <ul class="drawer-amenities-full">
+                    <li>🔥 Camino storico a legna funzionante</li>
+                    <li>🫧 Vasca idromassaggio Jacuzzi privata in suite</li>
+                    <li>🛏️ Letto King Size + divano letto matrimoniale al piano inferiore</li>
+                    <li>🎶 Impianto acustico Marshall Bluetooth</li>
+                    <li>🍷 Cantinetta vini privati &amp; corner Nespresso</li>
+                    <li>🧴 Set cortesia biologico certificato ICEA all'olio EVO</li>
+                </ul>
+            `
+        }
+    };
+
+    // Allinea CONFIG, Drawer e Booking Bar ad eventuali modifiche effettuate da Modifica Guidata
+    document.querySelectorAll('.suite-card[data-id]').forEach((card) => {
+        const suiteId = card.getAttribute('data-id');
+        if (!suiteId || !CONFIG.suites[suiteId] || !suiteDetailsDB[suiteId]) return;
+
+        const titleEl = card.querySelector('.suite-title');
+        const sizeEl = card.querySelector('.suite-size');
+        const directStrongEl = card.querySelector('.direct-price strong');
+        const otaPriceEl = card.querySelector('.ota-price');
+        const savingsEl = card.querySelector('.direct-savings-badge');
+        const bookBtnEl = card.querySelector('.btn-select-suite');
+
+        if (titleEl) {
+            const domTitle = titleEl.textContent.trim();
+            if (domTitle) {
+                CONFIG.suites[suiteId].name = domTitle;
+                suiteDetailsDB[suiteId].title = domTitle;
+            }
+        }
+
+        if (sizeEl) {
+            const domSize = sizeEl.textContent.trim();
+            if (domSize && domSize !== suiteDetailsDB[suiteId].defaultCardSize) {
+                suiteDetailsDB[suiteId].specs = `${domSize} • ${suiteDetailsDB[suiteId].floorSuffix}`;
+            }
+        }
+
+        if (directStrongEl) {
+            const domDirect = parseInt((directStrongEl.textContent || '').replace(/[^\d]/g, ''), 10);
+            if (Number.isFinite(domDirect) && domDirect > 0 && domDirect !== CONFIG.suites[suiteId].basePrice) {
+                const newOta = Math.round(domDirect / (1 - CONFIG.discountPercentage / 100));
+                CONFIG.suites[suiteId].basePrice = domDirect;
+                CONFIG.suites[suiteId].otaPrice = newOta;
+                suiteDetailsDB[suiteId].price = domDirect.toFixed(2);
+
+                if (otaPriceEl) otaPriceEl.textContent = `OTA: € ${newOta}`;
+                if (savingsEl) savingsEl.textContent = `Risparmi € ${Math.max(0, newOta - domDirect)}`;
+                if (bookBtnEl) bookBtnEl.textContent = `Prenota a € ${domDirect}`;
+            }
+        }
+
+        const optEl = document.querySelector(`#suiteSelect option[value="${suiteId}"]`);
+        if (optEl) {
+            const plainName = CONFIG.suites[suiteId].name.replace(/[“”"]/g, '');
+            optEl.textContent = `${plainName} (da € ${CONFIG.suites[suiteId].basePrice})`;
+        }
+    });
+
+    const minSuiteEntry = ['suite-giardino', 'suite-deluxe', 'suite-torre']
+        .map((k) => CONFIG.suites[k])
+        .reduce((min, cur) => (cur.basePrice < min.basePrice ? cur : min), CONFIG.suites['suite-giardino']);
+    CONFIG.suites.any.basePrice = minSuiteEntry.basePrice;
+    CONFIG.suites.any.otaPrice = minSuiteEntry.otaPrice;
 
     /* ==========================================================================
        4. MOTORE DATE (Calendario Logico in Ora Locale senza slittamenti UTC)
@@ -465,7 +590,7 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
-    allExtras.forEach(checkbox => {
+    allExtras.forEach((checkbox) => {
         checkbox.addEventListener('change', calculateAndRenderQuote);
     });
 
@@ -523,7 +648,7 @@ document.addEventListener('DOMContentLoaded', () => {
        ========================================================================== */
     const directBookBtns = document.querySelectorAll('.btn-select-suite');
 
-    directBookBtns.forEach(btn => {
+    directBookBtns.forEach((btn) => {
         btn.addEventListener('click', (e) => {
             const suiteId = e.currentTarget.getAttribute('data-suite');
             const selectElement = document.getElementById('suiteSelect');
@@ -548,69 +673,6 @@ document.addEventListener('DOMContentLoaded', () => {
     const drawerPrice = document.getElementById('drawerSuitePrice');
     const drawerBookBtn = document.getElementById('drawerBookSuiteBtn');
 
-    const suiteDetailsDB = {
-        'suite-giardino': {
-            specs: '35 mq • Fino a 2 Ospiti • Piano Terra',
-            title: 'Junior Suite "Il Giardino"',
-            price: '160.00',
-            htmlContent: `
-                <h4>Architettura & Design</h4>
-                <p>Ospitata nell'antica rimessa padronale, questa suite è un rifugio di quiete caratterizzato da tonalità salvia e corda. Il pavimento originale in cotto toscano incontra arredi minimalisti in legno massello lavorato a mano.</p>
-                <h4>Il Patio Privato</h4>
-                <p>L'ingresso indipendente avviene tramite porte-finestre che inondano la stanza di luce naturale e conducono direttamente al patio riservato, arredato con sedute in ferro battuto sotto l'ombra degli ulivi centenari.</p>
-                <h4>Dotazioni Superiori</h4>
-                <ul class="drawer-amenities-full">
-                    <li>🛏️ Letto Queen Size Simmons (160x200cm) con topper in memory</li>
-                    <li>🚿 Bagno in pietra travertino con ampia doccia a pioggia</li>
-                    <li>🧴 Set cortesia biologico certificato ICEA all'olio EVO</li>
-                    <li>☕ Corner bar con Nespresso e selezione tè/infusi</li>
-                    <li>❄️ Climatizzazione domotica radiante (no split rumorosi)</li>
-                    <li>📺 Smart TV 43" a scomparsa</li>
-                </ul>
-            `
-        },
-        'suite-deluxe': {
-            specs: '45 mq • Fino a 2 Ospiti • Primo Piano',
-            title: 'Deluxe Suite "La Terrazza"',
-            price: '220.00',
-            htmlContent: `
-                <h4>Architettura & Design</h4>
-                <p>Il cuore nobile del casale. Soffitti vertiginosi con enormi travi di castagno d'epoca e finestre bifore affacciate sulle colline. L'elemento focale è la maestosa vasca da bagno freestanding in resina opaca, posta scenograficamente all'interno della camera.</p>
-                <h4>La Terrazza Solarium</h4>
-                <p>Un balcone panoramico di 18 metri quadrati a uso esclusivo, esposto a sud-ovest per godere dei leggendari tramonti della Val d'Orcia in totale intimità.</p>
-                <h4>Dotazioni Superiori</h4>
-                <ul class="drawer-amenities-full">
-                    <li>🛏️ Letto King Size a Baldacchino (180x200cm)</li>
-                    <li>🛁 Vasca freestanding in camera + cabina doccia separata</li>
-                    <li>🍷 Cantinetta frigo privata con selezione di Brunello e Nobile</li>
-                    <li>🌬️ Asciugacapelli Dyson Supersonic™</li>
-                    <li>🧴 Set accappatoi in spugna di cotone organico 600g</li>
-                    <li>🔊 Sound system Bluetooth Marshall Stanmore</li>
-                </ul>
-            `
-        },
-        'suite-torre': {
-            specs: '60 mq • Fino a 4 Ospiti • Due Livelli (Duplex)',
-            title: 'Master Suite "La Torre"',
-            price: '310.00',
-            htmlContent: `
-                <h4>Architettura & Design</h4>
-                <p>Il fiore all'occhiello di Villa Bellaria, ricavata nell'antica torre di avvistamento cinquecentesca su due livelli collegati da una scala interna in pietra serena. Al piano inferiore un salotto intimo con camino a legna funzionante; al piano superiore la camera padronale con vista panoramica a 360 gradi sulla Val d'Orcia.</p>
-                <h4>Area Benessere Privata</h4>
-                <p>Mini-piscina idromassaggio Jacuzzi riservata direttamente in suite, ideale per rilassarsi al tramonto ammirando i cipressi e le colline di Pienza.</p>
-                <h4>Dotazioni Superiori</h4>
-                <ul class="drawer-amenities-full">
-                    <li>🔥 Camino storico a legna funzionante</li>
-                    <li>🫧 Vasca idromassaggio Jacuzzi privata in suite</li>
-                    <li>🛏️ Letto King Size + divano letto matrimoniale al piano inferiore</li>
-                    <li>🎶 Impianto acustico Marshall Bluetooth</li>
-                    <li>🍷 Cantinetta vini privati &amp; corner Nespresso</li>
-                    <li>🧴 Set cortesia biologico certificato ICEA all'olio EVO</li>
-                </ul>
-            `
-        }
-    };
-
     const openDrawerBtns = document.querySelectorAll('.btn-open-drawer');
     let currentDrawerSuiteId = 'suite-giardino';
 
@@ -630,7 +692,7 @@ document.addEventListener('DOMContentLoaded', () => {
         syncBodyScrollLock();
     }
 
-    openDrawerBtns.forEach(btn => {
+    openDrawerBtns.forEach((btn) => {
         btn.addEventListener('click', (e) => {
             const suiteId = e.currentTarget.getAttribute('data-suite');
             const data = suiteDetailsDB[suiteId];
